@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="レジ締め">
+<title>レジ締めチェックリスト</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+:root {
+  --bg: #000; --card: #1c1c1e; --border: rgba(255,255,255,0.08);
+  --text: rgba(255,255,255,0.88); --muted: rgba(255,255,255,0.4);
+  --check: #4ade80; --warn: #f5a623;
+}
+body {
+  background: var(--bg); color: var(--text);
+  font-family: 'Hiragino Sans', 'ヒラギノ角ゴ ProN', sans-serif;
+  max-width: 480px; margin: 0 auto; padding-bottom: 80px; font-size: 14px;
+}
+
+/* ── HEADER ── */
+#header {
+  position: sticky; top: 0; z-index: 50;
+  background: rgba(0,0,0,0.92);
+  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border);
+  padding: 14px 16px 0;
+}
+.header-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.header-title { font-size: 20px; font-weight: 800; letter-spacing: -0.5px; }
+.header-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+/* ── TABS (radio button hack — zero JS) ── */
+.tab-radio { display: none; }
+
+/* default: show shimme */
+#t-shimme:checked ~ #header .lbl-shimme,
+#t-nippo:checked  ~ #header .lbl-nippo,
+#t-tenpo:checked  ~ #header .lbl-tenpo {
+  background: #1c1c1e; color: #fff; font-weight: 700;
+}
+#t-shimme:checked ~ #content #panel-shimme { display: block; }
+#t-nippo:checked  ~ #content #panel-nippo  { display: block; }
+#t-tenpo:checked  ~ #content #panel-tenpo  { display: block; }
+
+.tabs { display: flex; gap: 6px; }
+.tab-lbl {
+  flex: 1; text-align: center; padding: 9px 4px;
+  border-radius: 10px 10px 0 0;
+  color: var(--muted); font-weight: 500; font-size: 13px;
+  cursor: pointer; letter-spacing: -0.2px;
+  transition: background 0.2s, color 0.2s;
+}
+
+/* ── CONTENT ── */
+#content { padding: 14px 12px 0; }
+.panel { display: none; }
+
+/* ── CARD ── */
+.card {
+  margin-bottom: 14px; border-radius: 16px; overflow: hidden;
+  border: 1.5px solid var(--border); background: var(--card);
+}
+.card-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 11px 14px;
+}
+.card-head-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+.card-emoji { font-size: 18px; flex-shrink: 0; }
+.card-title { font-weight: 700; font-size: 14px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card-note {
+  background: rgba(255,200,0,0.08); border-left: 3px solid var(--warn);
+  padding: 7px 13px; font-size: 12px; color: var(--warn); font-weight: 500;
+}
+
+/* ── ITEM (native checkbox) ── */
+.item {
+  display: flex; align-items: flex-start; gap: 12px;
+  padding: 11px 14px; cursor: pointer;
+  border-top: 1px solid var(--border);
+  transition: background 0.15s;
+}
+.item input[type="checkbox"] { position: absolute; opacity: 0; width: 0; height: 0; }
+.box {
+  width: 24px; height: 24px; flex-shrink: 0; margin-top: 1px;
+  border-radius: 8px; border: 2px solid rgba(255,255,255,0.22);
+  background: transparent; display: flex; align-items: center; justify-content: center;
+  transition: all 0.18s cubic-bezier(.4,0,.2,1);
+}
+.box svg { display: none; }
+.item input[type="checkbox"]:checked ~ .box { border-color: var(--check); background: var(--check); }
+.item input[type="checkbox"]:checked ~ .box svg { display: block; }
+.txt { font-size: 14px; line-height: 1.55; flex: 1; color: var(--text); transition: color 0.15s; }
+.item input[type="checkbox"]:checked ~ .txt { color: rgba(255,255,255,0.3); text-decoration: line-through; }
+.num { font-size: 11px; color: rgba(255,255,255,0.2); flex-shrink: 0; margin-top: 3px; }
+.item:has(input:checked) { background: rgba(74,222,128,0.07); }
+
+/* ── FOOTER ── */
+#footer {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  max-width: 480px; margin: 0 auto;
+  background: rgba(0,0,0,0.92); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+  border-top: 1px solid var(--border); padding: 10px 16px;
+  display: flex; align-items: center; gap: 10px;
+}
+#footer input[type="text"] {
+  flex: 1; background: rgba(255,255,255,0.1);
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 10px; padding: 9px 12px;
+  color: #fff; font-size: 14px; font-family: inherit;
+}
+#footer input::placeholder { color: var(--muted); }
+.btn-reset {
+  background: rgba(255,59,48,0.15); border: 1px solid rgba(255,59,48,0.4);
+  color: #ff3b30; border-radius: 10px; padding: 9px 14px;
+  font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit;
+  white-space: nowrap;
+}
+</style>
+</head>
+<body>
+
+<!-- Tab radio inputs MUST be siblings of header and content -->
+<input class="tab-radio" type="radio" name="tab" id="t-shimme" checked>
+<input class="tab-radio" type="radio" name="tab" id="t-nippo">
+<input class="tab-radio" type="radio" name="tab" id="t-tenpo">
+
+<div id="header">
+  <div class="header-row">
+    <div>
+      <div class="header-title">レジ締めチェック</div>
+      <div class="header-sub">タップでチェック　閉じるとリセット</div>
+    </div>
+  </div>
+  <nav class="tabs">
+    <label class="tab-lbl lbl-shimme" for="t-shimme">レジ締め</label>
+    <label class="tab-lbl lbl-nippo"  for="t-nippo">レジ日報</label>
+    <label class="tab-lbl lbl-tenpo"  for="t-tenpo">店舗日報</label>
+  </nav>
+</div>
+
+<div id="content">
+
+<!-- ══════════════════════════════
+     レジ締め
+══════════════════════════════ -->
+<div class="panel" id="panel-shimme">
+
+<div class="card" style="--c:#1e3a5f">
+  <div class="card-head" style="background:#1e3a5f">
+    <div class="card-head-left"><span class="card-emoji">🏧</span><span class="card-title">1番レジ｜現金</span></div>
+  </div>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">点検ボタンを押す。レシートが出る。</span><span class="num">1</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">清算ボタンを押す。</span><span class="num">2</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">現金売上高を銀行預入に入力する。→ 実行</span><span class="num">3</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">清算ボタンを押す。レシートが出る。現金売上高を「入金額確認表」に記入。</span><span class="num">4</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">レジ左側のボタンをどれか押す。</span><span class="num">5</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">レジ左下のカギを右に回す。</span><span class="num">6</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">回収ボタンを押す。</span><span class="num">7</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">残置回収を選択し決定を押す。</span><span class="num">8</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">右側鍵を左側に回す。上のカギを右に回しながら紙幣カセットを引き出す。</span><span class="num">9</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">紙幣カセットから紙幣を取り出す。</span><span class="num">10</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">カギをまっすぐに戻す。</span><span class="num">11</span></label>
+</div>
+
+<div class="card">
+  <div class="card-head" style="background:#1e3a5f">
+    <div class="card-head-left"><span class="card-emoji">💳</span><span class="card-title">1番レジ｜クレジット</span></div>
+  </div>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">クレジット端末の集計ボタンを押す。</span><span class="num">1</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">全取引ボタンを押す。</span><span class="num">2</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">日計ボタンを押す。OKを押す。</span><span class="num">3</span></label>
+</div>
+
+<div class="card">
+  <div class="card-head" style="background:#1a4731">
+    <div class="card-head-left"><span class="card-emoji">🏧</span><span class="card-title">2番レジ｜現金</span></div>
+  </div>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">カギマークを押す</span><span class="num">1</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">点検ボタンを押す。レシートが出る。</span><span class="num">2</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">精算ボタンを押す。</span><span class="num">3</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">現金を数えて、各通貨枚数を入力する。</span><span class="num">4</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">現金の過不足のない事を確認する。（現金過不足が0円を確認）</span><span class="num">5</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">現金売上金額を銀行預入金に入力する。</span><span class="num">6</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">精算ボタンを押す。レシートが出る。</span><span class="num">7</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">現金売上金額と同額をレジから出して、当日の現金売上の袋に入れる。</span><span class="num">8</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">当日の現金売上高を「入金額確認表」に記入する。</span><span class="num">9</span></label>
+</div>
+
+<div class="card">
+  <div class="card-head" style="background:#1a4731">
+    <div class="card-head-left"><span class="card-emoji">💳</span><span class="card-title">2番レジ｜クレジット</span></div>
+  </div>
+  <div class="card-note">⚠️ 間歇泉レジ・飲食テイクアウトレジの精算が終わるまで電源は消さない</div>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">クレジット端末の集計ボタンを押す。</span><span class="num">1</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">全取引ボタンを押す。</span><span class="num">2</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">日計ボタンを押す。OKを押す。</span><span class="num">3</span></label>
+</div>
+
+<div class="card">
+  <div class="card-head" style="background:#5c2a00">
+    <div class="card-head-left"><span class="card-emoji">♨️</span><span class="card-title">間歇泉レジ｜現金</span></div>
+  </div>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">カギマークを押す。</span><span class="num">1</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">点検ボタンを押す。レシートが出る。</span><span class="num">2</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">精算ボタンを押す。</span><span class="num">3</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">現金を数えて、各通貨枚数を入力する。</span><span class="num">4</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">現金の過不足のない事を確認する。（0円である事を確認する）</span><span class="num">5</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">現金の売上金額を銀行預入金額に入力する。</span><span class="num">6</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">精算ボタンを押す。レシートが出る。</span><span class="num">7</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">現金売上金額と同額を間歇泉金庫から出して、当日の現金売上の袋に入れる。</span><span class="num">8</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">現金売上高を「入金額確認表」に記入する。</span><span class="num">9</span></label>
+</div>
+
+<div class="card">
+  <div class="card-head" style="background:#7a1a1a">
+    <div class="card-head-left"><span class="card-emoji">🍱</span><span class="card-title">飲食テイクアウト</span></div>
+  </div>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">カギマークを押す。</span><span class="num">1</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">点検ボタンを押す。レシートが出る。</span><span class="num">2</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">飲食テイクアウトの現金売上金額を数える。</span><span class="num">3</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">レシートの現金売上金額と数えた現金の金額が一致する事を確認する。</span><span class="num">4</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">精算ボタンを押す。レシートが出る。</span><span class="num">5</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">売上金額を「入金額確認表」に記入する。</span><span class="num">6</span></label>
+</div>
+
+<div class="card">
+  <div class="card-head" style="background:#2d2d7a">
+    <div class="card-head-left"><span class="card-emoji">🎫</span><span class="card-title">間歇泉券売機｜現金</span></div>
+  </div>
+  <div class="card-note">🔑 券売機の３つの鍵「保守・運用」「釣銭機ドア」「紙幣回収カセット」を用意する</div>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">メニューを1回タップする。</span><span class="num">1</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">パスワード「1234」送信</span><span class="num">2</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">清算 → 清算に進む</span><span class="num">3</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">現金過不足が0円か確認。</span><span class="num">4</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">繰越準備金が50,000円か確認。</span><span class="num">5</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">清算を実行する。→ アプリ起動 → 初期画面にする</span><span class="num">6</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">つり銭キーを使用し、券売機下側の扉を開ける。レバーで引き出す。</span><span class="num">7</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">運用保守キーで下の鍵穴を右に回す。</span><span class="num">8</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">回収ボタンを押す。残置回収を押し、決定ボタンを押す。</span><span class="num">9</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">その日の売上を回収する。終了ボタンを押す。</span><span class="num">10</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">売上高を「入金額確認表」に記入する。</span><span class="num">11</span></label>
+</div>
+
+<div class="card">
+  <div class="card-head" style="background:#2d2d7a">
+    <div class="card-head-left"><span class="card-emoji">💳</span><span class="card-title">間歇泉券売機｜クレジット</span></div>
+  </div>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">クレジットメニューを10回タップする。</span><span class="num">1</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">パスワード「0000」</span><span class="num">2</span></label>
+</div>
+
+<div class="card">
+  <div class="card-head" style="background:#3a3a3a">
+    <div class="card-head-left"><span class="card-emoji">⚡</span><span class="card-title">電源を落とす</span></div>
+  </div>
+  <div class="card-note">💡 券売機の上の看板は、事務室カーテン内側にスイッチあり</div>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">クレジット端末横の電源ボタンを押す。</span><span class="num">1</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">パネル裏の電源ボタンを長押し、パネルに現れた電源ボタンを押し、電源を消す。</span><span class="num">2</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">デジタルサイネージの電源を切る。</span><span class="num">3</span></label>
+</div>
+
+<div class="card">
+  <div class="card-head" style="background:#7a1a1a">
+    <div class="card-head-left"><span class="card-emoji">🍽️</span><span class="card-title">飲食レジ｜現金</span></div>
+  </div>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">カギマークを押す</span><span class="num">1</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">点検ボタンを押す。レシートが出る。</span><span class="num">2</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">清算ボタンを押す。現金を数えて各通貨に枚数を入力する。</span><span class="num">3</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">現金過不足がない事を確認。（現金過不足0円）</span><span class="num">4</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">現金売上金額を銀行預入に入力する。</span><span class="num">5</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">繰越準備金が30,000円になった事を確認</span><span class="num">6</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">実行ボタンを押す。→ はい → OK → 初期画面に戻す</span><span class="num">7</span></label>
+</div>
+
+<div class="card">
+  <div class="card-head" style="background:#7a1a1a">
+    <div class="card-head-left"><span class="card-emoji">💳</span><span class="card-title">飲食レジ｜クレジット</span></div>
+  </div>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">クレジット端末の三本線を押す。決済方法を押す。</span><span class="num">1</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">家マーク（ホームボタン）を押す。</span><span class="num">2</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">電源ボタンを長押しする。再起動を押す。→ OK</span><span class="num">3</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">このまま充電器に載せ充電する</span><span class="num">4</span></label>
+</div>
+
+<div class="card">
+  <div class="card-head" style="background:#0d3055">
+    <div class="card-head-left"><span class="card-emoji">💰</span><span class="card-title">現金売上の全体金額を合わせる</span></div>
+  </div>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">集まった現金の硬貨を1番レジの両替ボタンを押し両替する。</span><span class="num">1</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">「入金額確認表」の金額と一致する事を確認</span><span class="num">2</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">電子マネーレシートは封筒にまとめて封をしてセロテープで止め、事務室裏のダンボール箱に入れる。</span><span class="num">3</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">精算レシートは場所ごとに並べてクリップで保管。（間歇泉金庫下）</span><span class="num">4</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">商品券は種類ごとに袋に入れて保管。（間歇泉金庫下）</span><span class="num">5</span></label>
+</div>
+
+<div class="card">
+  <div class="card-head" style="background:#0d3055">
+    <div class="card-head-left"><span class="card-emoji">🏦</span><span class="card-title">夜間金庫　入金帳記入</span></div>
+  </div>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">夜間金庫入金帳の本日の現金売上高合計金額を記入する。</span><span class="num">1</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">入金処理日は、銀行の翌営業日を記入する</span><span class="num">2</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">金額の前に¥マークを記入する</span><span class="num">3</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">伝票下の備考欄に今日の日付を記入する。</span><span class="num">4</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">伝票は切り離さずに、そのまま現金の袋とともに夜間金庫バッグに入れる</span><span class="num">5</span></label>
+</div>
+
+<div class="card">
+  <div class="card-head" style="background:#3a3a3a">
+    <div class="card-head-left"><span class="card-emoji">🧾</span><span class="card-title">精算・クレジットレシートの扱い</span></div>
+  </div>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">精算レシートは種類別（道の駅、間歇泉公園、しかべ焼き）の順でホッチキスにて綴じる</span><span class="num">1</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">間歇泉金庫下の棚のクリップで綴じた精算レシートと合わせてクリップ止めしておく</span><span class="num">2</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">クレジットレシートは、すべてのレジ分を合わせて封筒に入れる</span><span class="num">3</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">今日の日付を記入して、セロテープで封をして事務所内の物置のダンボール内に入れておく</span><span class="num">4</span></label>
+</div>
+</div><!-- /panel-shimme -->
+
+<!-- ══════════════════════════════
+     レジ日報
+══════════════════════════════ -->
+<div class="panel" id="panel-nippo">
+<div class="card">
+  <div class="card-head" style="background:#0d3055">
+    <div class="card-head-left"><span class="card-emoji">📋</span><span class="card-title">レジ締め日報｜基本手順</span></div>
+  </div>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">グーグルのマイドライブをクリックする。「レジ」で検索する。</span><span class="num">1</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">2026年3月期レジ締め日報を選択</span><span class="num">2</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">月〜木：「現金売上」「車台数」「間歇泉入園者数」を入力する。</span><span class="num">3</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">金・土・日祝：全項目を入力する。オレンジ色セルの未入力欄に入力していく。</span><span class="num">4</span></label>
+</div>
+<div class="card">
+  <div class="card-head" style="background:#1a4731">
+    <div class="card-head-left"><span class="card-emoji">🍽️</span><span class="card-title">飲食レジ日報</span></div>
+  </div>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">「飲食事業レジ日報」タブをクリック → 今日の日付までスクロール</span><span class="num">1</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">現金・商品券・売掛金の入力をしていく（商品券は0円を入力）</span><span class="num">2</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">スマレジで店舗「湯けむりどころ」を選択 → 売上分析 → 日別売上 → 今日の日付 → 現金売上金額をコピペ</span><span class="num">3</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">レジ締め日報に戻り、飲食現金売上にコピペ</span><span class="num">4</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">スマレジトップ → 店舗検索 → 間歇泉公園にチェック</span><span class="num">5</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">入力者の名前を「確認担当者①」に入力。レジ締め担当者名も入力。</span><span class="num">6</span></label>
+</div>
+<div class="card">
+  <div class="card-head" style="background:#1a4731">
+    <div class="card-head-left"><span class="card-emoji">💳</span><span class="card-title">飲食事業CD（カード）日報</span></div>
+  </div>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">「飲食事業ＣＤ（カード）日報」タブをクリック → 今日の日付までスクロール</span><span class="num">1</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">スマレジ売上分析 → 日別売上 → 今日の日付 → 各電子マネー（MUFG, PAYPAY等）売上金額をコピペ</span><span class="num">2</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">飲食CD日報の今日の日付の各電子マネー項目にスマレジの金額をコピペする。</span><span class="num">3</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">POSレジ売上高とスマレジの純売上金額が一致している事を確認する。</span><span class="num">4</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">飲食マスターデータをクリック。スマレジの「取引数」と「商品点数」を「商品数」と「レジ通過数」に入力する。</span><span class="num">5</span></label>
+</div>
+<div class="card">
+  <div class="card-head" style="background:#5c2a00">
+    <div class="card-head-left"><span class="card-emoji">♨️</span><span class="card-title">間歇泉公園｜現金・クレジット・入園者数</span></div>
+  </div>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">スマレジトップで店舗「しかべ間歇泉公園」を選択 → 売上分析 → 日別売上 → 今日の日付 → 現金売上をコピペ</span><span class="num">1</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">レジ締め日報に戻る。間歇泉公園の現金売上にコピペする。</span><span class="num">2</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">「間歇泉公園ＣＤ集計」タブをクリック → 今日の日付までスクロール → 各電子マネー売上をコピペ</span><span class="num">3</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">スマレジの総売上（税込）とマスターデータの売上高の一致を確認する。</span><span class="num">4</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">スマレジのトップ画面を開き下にスクロール → 入園者数を各項目マスターデータに入力</span><span class="num">5</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">前日の入込数 → 今日の朝の時点のカウント数を入力</span><span class="num">6</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">バインダーにカウンターの数値を記入する。</span><span class="num">7</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">今日の車台数 → 今日の夕方のカウント数＋9の数値を入力</span><span class="num">8</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">今日の天気を入力する。</span><span class="num">9</span></label>
+</div>
+<div class="card">
+  <div class="card-head" style="background:#1e3a5f">
+    <div class="card-head-left"><span class="card-emoji">🏪</span><span class="card-title">うまいもの館の入力</span></div>
+  </div>
+  <div class="card-note">例：クレジット105＋NFCDAY105＝合計金額を今日のMUFGに入力</div>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">レジ締め日報に戻り、スマレジの店舗「うまいもの館」を選択 → 今日の日付を選択する</span><span class="num">1</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">現金・商品券・売掛の金額をコピペし、日報にコピペする。</span><span class="num">2</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">その他の項目は、割引があった場合に入力する。</span><span class="num">3</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">道の駅CD集計をクリック → 各電子マネー売上金額をコピペしていく。</span><span class="num">4</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">レジ日報のポスレジ売上とスマレジの総売上が一致することを確認。</span><span class="num">5</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">マスターデータに戻る。スマレジの商品点数とレジ通過数を入力していく</span><span class="num">6</span></label>
+</div>
+</div><!-- /panel-nippo -->
+
+<!-- ══════════════════════════════
+     店舗日報
+══════════════════════════════ -->
+<div class="panel" id="panel-tenpo">
+<div class="card">
+  <div class="card-head" style="background:#1a4731">
+    <div class="card-head-left"><span class="card-emoji">🏬</span><span class="card-title">店舗日報</span></div>
+  </div>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">グーグルのマイドライブをクリック → 「店舗」で検索 → 2026年3月期を選択</span><span class="num">1</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">今日の日付までスクロール → 担当者名を入力</span><span class="num">2</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">とろろ昆布試飲数を入力（試飲カップ数を入力する）</span><span class="num">3</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">スマレジ今日の日付にして検索 → 売上分析 → 商品別売上 → 検索オプションにとろろを入力</span><span class="num">4</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">とろろ ＋ 根こぶとろろセットの売上個数を売上数量に入力</span><span class="num">5</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">とろろや根こぶ贅　ラスクで新しい物を出したか確認して入力</span><span class="num">6</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">シカベンチャー　かまだ商店の合計</span><span class="num">7</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">発生事項　対応事項には　浄化槽の点検　修理等を社員に確認して入力</span><span class="num">8</span></label>
+  <label class="item"><input type="checkbox"><div class="box"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2.5 7L5.5 10L11.5 4" stroke="#1c1c1e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="txt">試飲に使用した根こぶと贅の極みで新しい瓶を出した場合の本数を入力</span><span class="num">9</span></label>
+</div>
+</div><!-- /panel-tenpo -->
+
+</div><!-- /content -->
+
+<div id="footer">
+  <input type="text" placeholder="担当者名を入力…">
+  <button class="btn-reset" onclick="location.reload()">リセット</button>
+</div>
+
+</body>
+</html>
